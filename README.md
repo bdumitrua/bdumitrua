@@ -1,5 +1,5 @@
 # Hey, I'm Dumitru!
-I live in Moscow, I like to communicate, learn new things, and, of course, write code.
+I live in Tbilisi, I like to communicate, learn new things, and, of course, write code.
 
 ## Get In Touch
 <a href="mailto:bdumitruawork@gmail.com"><img src="https://img.shields.io/badge/Gmail-D14836?style=for-the-badge&logo=gmail&logoColor=white"></a> <a href="https://t.me/bdumitrua"><img src="https://img.shields.io/badge/Telegram-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white"></a>
