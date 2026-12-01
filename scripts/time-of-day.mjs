@@ -115,7 +115,8 @@ async function collect() {
       counts[PERIODS.findIndex((p) => h >= p.from && h < p.to)]++;
     }
     const elapsed = ((Date.now() - started) / 1000).toFixed(0);
-    console.log(`[${i + 1}/${repos.length}] ${repo.nameWithOwner} (${repo.branches.join(", ")}): ${unique.size} commits (${elapsed}s)`);
+    // Actions logs of a public repo are public: no repo or branch names here.
+    console.log(`[${i + 1}/${repos.length}] (${elapsed}s)`);
   }
   return counts;
 }
