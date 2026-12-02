@@ -1,4 +1,4 @@
-// Languages block: lines I added, per language, all time and over the last 30 days.
+// Languages block: lines I added, per language, overall and over the last 30 days.
 // Lines come from `git log --numstat` of a bare clone, counted only for my commits;
 // file languages and colors come from GitHub's linguist data.
 import { execFileSync } from "node:child_process";
@@ -153,7 +153,7 @@ function section(y, heading, note, lines, colors) {
 }
 
 export function renderLanguages(stats) {
-  const most = section(22, "Most used languages", "lines I added, all time", stats.all, stats.colors);
+  const most = section(22, "Most used languages", "lines I added, overall", stats.all, stats.colors);
   const recentY = 22 + most.height + 14;
   const recent = section(recentY, "Recently used languages", `last ${RECENT_DAYS} days`, stats.recent, stats.colors);
   return block(recentY + recent.height - 10, `${most.svg}\n${recent.svg}`);
