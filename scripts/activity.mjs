@@ -1,0 +1,55 @@
+// Builds metrics/activity.svg for the profile README: the languages block over the time of day block.
+// Usage: METRICS_TOKEN=... node scripts/activity.mjs [output.svg]
+//        node scripts/activity.mjs --sample [output.svg]   (fake numbers, for previews)
+// Actions logs of a public repo are public: progress lines carry no repo or branch names.
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { ownRepos, myCommits } from "./lib/github.mjs";
+import { stack } from "./lib/svg.mjs";
+import { loadLinguist, cloneRepo, addRepoLines, renderLanguages } from "./languages.mjs";
+import { countPeriods, renderTimeOfDay } from "./time-of-day.mjs";
+
+const args = process.argv.slice(2);
+const sample = args.includes("--sample");
+const output = args.find((a) => !a.startsWith("--")) ?? "metrics/activity.svg";
+
+function sampleData() {
+  const colors = new Map([["PHP", "#4F5D95"], ["TypeScript", "#3178c6"], ["Go", "#00ADD8"], ["Blade", "#f7523f"], ["CSS", "#663399"], ["Shell", "#89e051"]]);
+  const all = new Map([["PHP", 182400], ["TypeScript", 120300], ["Go", 21800], ["Blade", 15200], ["CSS", 9100], ["Shell", 2100]]);
+  const recent = new Map([["TypeScript", 6150], ["Go", 1200], ["Shell", 300]]);
+  return { stats: { all, recent, colors }, periods: [126, 264, 278, 177] };
+}
+
+async function collect() {
+  const started = Date.now();
+  const elapsed = () => `${((Date.now() - started) / 1000).toFixed(0)}s`;
+  const resolve = await loadLinguist();
+  const repos = await ownRepos();
+  console.log(`Found ${repos.length} repos (${elapsed()})`);
+  const stats = { all: new Map(), recent: new Map(), colors: new Map() };
+  const dates = [];
+  const tmp = mkdtempSync(join(tmpdir(), "activity-"));
+  try {
+    for (const [i, repo] of repos.entries()) {
+      const commits = await myCommits(repo);
+      dates.push(...commits.values());
+      if (commits.size) {
+        const dir = join(tmp, String(i));
+        cloneRepo(repo, dir);
+        addRepoLines(dir, repo, commits, resolve, stats);
+        rmSync(dir, { recursive: true, force: true });
+      }
+      console.log(`[${i + 1}/${repos.length}] (${elapsed()})`);
+    }
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+  console.log(`${dates.length} commits in total (${elapsed()})`);
+  return { stats, periods: countPeriods(dates) };
+}
+
+const { stats, periods } = sample ? sampleData() : await collect();
+mkdirSync(dirname(output), { recursive: true });
+writeFileSync(output, stack([renderLanguages(stats), renderTimeOfDay(periods)]));
+console.log(`Wrote ${output}`);
