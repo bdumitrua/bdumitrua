@@ -80,33 +80,51 @@ export async function loadLinguist() {
   };
 }
 
+// Git errors carry the command line and stderr, which name private repos and branches; the logs
+// of this public repo get only the step and the exit code.
+function git(step, args, options = {}) {
+  try {
+    return execFileSync("git", args, { stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1 << 30, ...options });
+  } catch (e) {
+    throw new Error(`git ${step} failed (exit ${e.status ?? e.code})`);
+  }
+}
+
 export function cloneRepo(repo, dir) {
   const auth = Buffer.from(`x-access-token:${process.env.METRICS_TOKEN}`).toString("base64");
-  execFileSync("git", [
-    "-c", `http.extraHeader=Authorization: Basic ${auth}`,
+  // The header goes through the environment, so the token is not in git's process arguments.
+  git("clone", [
+    "--config-env=http.extraHeader=METRICS_AUTH_HEADER",
     "clone", "--bare", "--no-tags", "--quiet",
     `https://github.com/${repo.owner}/${repo.name}.git`, dir,
-  ], { stdio: ["ignore", "ignore", "pipe"] });
+  ], { env: { ...process.env, METRICS_AUTH_HEADER: `Authorization: Basic ${auth}` } });
 }
 
 // Adds lines from my commits in the clone to stats = { all: Map, recent: Map, colors: Map }.
+// -M credits a moved file only with the lines that changed; remerge diffs credit a merge only
+// with the lines written while resolving it; -z keeps non-ASCII paths unquoted.
 export function addRepoLines(dir, repo, commits, resolve, stats, now = Date.now()) {
   const recentSince = now - RECENT_DAYS * 86400_000;
-  const log = execFileSync("git", [
-    "--git-dir", dir, "log", "--numstat", "--no-renames", "--format=@%H",
+  const log = git("log", [
+    "--git-dir", dir, "log", "--numstat", "-z", "-M", "--diff-merges=remerge", "--format=@%H",
     ...repo.branches.map((b) => `refs/heads/${b}`), "--",
-  ], { maxBuffer: 1 << 30, encoding: "utf8" });
+  ], { encoding: "utf8" });
+  const tokens = log.split("\0");
   let mine = false, recent = false;
-  for (const line of log.split("\n")) {
-    if (line.startsWith("@")) {
-      const date = commits.get(line.slice(1));
+  for (let i = 0; i < tokens.length; i++) {
+    // A record may follow a newline, and a commit header may follow a git warning line
+    // ("Skipping remerge-diff for octopus merges"): only the last line is the record.
+    const token = tokens[i].slice(tokens[i].lastIndexOf("\n") + 1);
+    if (token.startsWith("@")) {
+      const date = commits.get(token.slice(1));
       mine = date !== undefined;
       recent = mine && new Date(date).getTime() >= recentSince;
       continue;
     }
-    if (!mine) continue;
-    const [added, , path] = line.split("\t");
-    if (!path || added === "-") continue; // blank line or binary file
+    if (!token.includes("\t")) continue;
+    let [added, , path] = token.split("\t");
+    if (path === "") path = tokens[(i += 2)]; // rename: the old path, then the new one
+    if (!mine || added === "-") continue; // someone else's commit, or a binary file
     const lang = resolve(path);
     if (!lang) continue;
     stats.colors.set(lang.name, lang.color);

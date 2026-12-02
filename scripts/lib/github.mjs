@@ -11,7 +11,11 @@ export async function graphql(query, variables) {
     body: JSON.stringify({ query, variables }),
   });
   const body = await res.json();
-  if (!res.ok || body.errors) throw new Error(JSON.stringify(body.errors ?? body));
+  // GraphQL error messages name the repo; the logs of this public repo get only the error types.
+  if (!res.ok || body.errors) {
+    const types = (body.errors ?? []).map((e) => e.type ?? "unknown").join(", ");
+    throw new Error(`GraphQL failed: HTTP ${res.status}${types ? `, ${types}` : ""}`);
+  }
   return body.data;
 }
 
