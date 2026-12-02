@@ -124,7 +124,8 @@ export function addRepoLines(dir, repo, commits, resolve, stats, now = Date.now(
     if (!token.includes("\t")) continue;
     let [added, , path] = token.split("\t");
     if (path === "") path = tokens[(i += 2)]; // rename: the old path, then the new one
-    if (!mine || added === "-") continue; // someone else's commit, or a binary file
+    // Someone else's commit, a binary file, or nothing added (a deletion or a pure move).
+    if (!mine || added === "-" || added === "0") continue;
     const lang = resolve(path);
     if (!lang) continue;
     stats.colors.set(lang.name, lang.color);

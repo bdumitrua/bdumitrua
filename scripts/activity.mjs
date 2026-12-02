@@ -31,8 +31,14 @@ async function collect() {
   const dates = [];
   const tmp = mkdtempSync(join(tmpdir(), "activity-"));
   try {
+    // A commit in two of my repos (a mirror, a project moved with its history) counts once.
+    const seen = new Set();
     for (const [i, repo] of repos.entries()) {
       const commits = await myCommits(repo);
+      for (const oid of [...commits.keys()]) {
+        if (seen.has(oid)) commits.delete(oid);
+        else seen.add(oid);
+      }
       dates.push(...commits.values());
       if (commits.size) {
         const dir = join(tmp, String(i));

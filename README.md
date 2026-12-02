@@ -2,8 +2,6 @@
 
 Software engineer, currently living in Tbilisi. Full-stack, backend first: Laravel is home, TypeScript covers the frontend, and Go shows up when it makes sense.
 
-For me, AI tools made unfamiliar stacks a lot less scary. I work with tech and projects I used to avoid because getting into them took too long, and my own projects have grown bigger than I would have tried before, including the ones only I use.
-
 **Currently:** *coming soon*
 
 <a href="mailto:bdumitruawork@gmail.com"><img src="https://img.shields.io/badge/Gmail-D14836?style=for-the-badge&logo=gmail&logoColor=white" alt="Gmail"></a>
@@ -19,7 +17,7 @@ For me, AI tools made unfamiliar stacks a lot less scary. I work with tech and p
 <img src="https://skillicons.dev/icons?i=php&theme=dark" width="36" alt="PHP">
 <img src="https://skillicons.dev/icons?i=laravel&theme=dark" width="36" alt="Laravel">
 <img src="assets/icons/go.svg" width="36" alt="Go">
-<img src="https://skillicons.dev/icons?i=nodejs&theme=dark" width="36" alt="Node.js"><br>
+<img src="https://skillicons.dev/icons?i=nodejs&theme=dark" width="36" alt="Node.js">
 <img src="https://skillicons.dev/icons?i=postgres&theme=dark" width="36" alt="PostgreSQL">
 <img src="https://skillicons.dev/icons?i=mysql&theme=dark" width="36" alt="MySQL">
 <img src="https://skillicons.dev/icons?i=redis&theme=dark" width="36" alt="Redis">
