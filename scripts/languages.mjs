@@ -6,7 +6,7 @@ import { block, title, esc } from "./lib/svg.mjs";
 
 const LINGUIST = "https://raw.githubusercontent.com/github-linguist/linguist/v9.7.0/lib/linguist/languages.yml";
 const RECENT_DAYS = 30;
-const LIMIT = 6;
+export const LIMIT = 6;
 // Vendored, built and minified files, and hidden folders (.obsidian, .vscode...), are not my code.
 const SKIPPED_PATH = /(^|\/)(vendor|node_modules|dist|build|coverage|\.[^/]+)\/|\.min\.(js|css)$/;
 // Data and prose languages (JSON, YAML, Markdown...) are left out, as in lowlighter/metrics.
