@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { ownRepos, myCommits } from "./lib/github.mjs";
 import { stack } from "./lib/svg.mjs";
-import { loadLinguist, cloneRepo, addRepoLines, renderLanguages } from "./languages.mjs";
+import { LIMIT, loadLinguist, cloneRepo, addRepoLines, renderLanguages } from "./languages.mjs";
 import { PERIODS, TIME_ZONE, countPeriods, renderTimeOfDay } from "./time-of-day.mjs";
 
 const args = process.argv.slice(2);
@@ -57,9 +57,10 @@ async function collect() {
 }
 
 // The same numbers as text, so the git history of this file shows how they changed over time.
+// Only the languages the SVG shows: the rest could point to a single private project.
 // The date (YYYY-MM-DD) is in the time zone of the time of day block.
 function toJson({ all, recent }, periods) {
-  const sorted = (lines) => Object.fromEntries([...lines.entries()].sort((a, b) => b[1] - a[1]));
+  const sorted = (lines) => Object.fromEntries([...lines.entries()].sort((a, b) => b[1] - a[1]).slice(0, LIMIT));
   const data = {
     date: new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE }).format(new Date()),
     languages: { overall: sorted(all), recent: sorted(recent) },
