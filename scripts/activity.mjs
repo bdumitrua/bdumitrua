@@ -9,7 +9,7 @@ import { dirname, join } from "node:path";
 import { ownRepos, myCommits } from "./lib/github.mjs";
 import { stack } from "./lib/svg.mjs";
 import { loadLinguist, cloneRepo, addRepoLines, renderLanguages } from "./languages.mjs";
-import { PERIODS, countPeriods, renderTimeOfDay } from "./time-of-day.mjs";
+import { PERIODS, TIME_ZONE, countPeriods, renderTimeOfDay } from "./time-of-day.mjs";
 
 const args = process.argv.slice(2);
 const sample = args.includes("--sample");
@@ -57,10 +57,11 @@ async function collect() {
 }
 
 // The same numbers as text, so the git history of this file shows how they changed over time.
-// No date inside: the commit date is the date, and an unchanged day makes no commit.
+// The date (YYYY-MM-DD) is in the time zone of the time of day block.
 function toJson({ all, recent }, periods) {
   const sorted = (lines) => Object.fromEntries([...lines.entries()].sort((a, b) => b[1] - a[1]));
   const data = {
+    date: new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE }).format(new Date()),
     languages: { overall: sorted(all), recent: sorted(recent) },
     timeOfDay: Object.fromEntries(PERIODS.map((p, i) => [p.label, periods[i]])),
   };
