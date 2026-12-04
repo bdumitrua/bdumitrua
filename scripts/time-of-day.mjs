@@ -3,7 +3,7 @@ import { block, title } from "./lib/svg.mjs";
 
 export const TIME_ZONE = "Asia/Tbilisi";
 const DAYS = 365;
-const PERIODS = [
+export const PERIODS = [
   { emoji: "🌞", label: "Morning", from: 6, to: 12 },
   { emoji: "🌆", label: "Daytime", from: 12, to: 18 },
   { emoji: "🌃", label: "Evening", from: 18, to: 24 },
