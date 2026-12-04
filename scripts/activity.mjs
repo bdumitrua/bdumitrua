@@ -1,4 +1,5 @@
 // Builds metrics/activity.svg for the profile README: the languages block over the time of day block.
+// Also writes the same numbers to metrics/activity.json (next to the SVG) for a text history.
 // Usage: METRICS_TOKEN=... node scripts/activity.mjs [output.svg]
 //        node scripts/activity.mjs --sample [output.svg]   (fake numbers, for previews)
 // Actions logs of a public repo are public: progress lines carry no repo or branch names.
@@ -8,7 +9,7 @@ import { dirname, join } from "node:path";
 import { ownRepos, myCommits } from "./lib/github.mjs";
 import { stack } from "./lib/svg.mjs";
 import { loadLinguist, cloneRepo, addRepoLines, renderLanguages } from "./languages.mjs";
-import { countPeriods, renderTimeOfDay } from "./time-of-day.mjs";
+import { PERIODS, TIME_ZONE, countPeriods, renderTimeOfDay } from "./time-of-day.mjs";
 
 const args = process.argv.slice(2);
 const sample = args.includes("--sample");
@@ -55,7 +56,21 @@ async function collect() {
   return { stats, periods: countPeriods(dates) };
 }
 
+// The same numbers as text, so the git history of this file shows how they changed over time.
+// The date (YYYY-MM-DD) is in the time zone of the time of day block.
+function toJson({ all, recent }, periods) {
+  const sorted = (lines) => Object.fromEntries([...lines.entries()].sort((a, b) => b[1] - a[1]));
+  const data = {
+    date: new Intl.DateTimeFormat("en-CA", { timeZone: TIME_ZONE }).format(new Date()),
+    languages: { overall: sorted(all), recent: sorted(recent) },
+    timeOfDay: Object.fromEntries(PERIODS.map((p, i) => [p.label, periods[i]])),
+  };
+  return JSON.stringify(data, null, 2) + "\n";
+}
+
 const { stats, periods } = sample ? sampleData() : await collect();
 mkdirSync(dirname(output), { recursive: true });
 writeFileSync(output, stack([renderLanguages(stats), renderTimeOfDay(periods)]));
-console.log(`Wrote ${output}`);
+const jsonOutput = output.replace(/\.svg$/, "") + ".json";
+writeFileSync(jsonOutput, toJson(stats, periods));
+console.log(`Wrote ${output} and ${jsonOutput}`);
