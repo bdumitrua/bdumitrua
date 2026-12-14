@@ -3,8 +3,9 @@
 // one owner: METRICS_TOKEN for my account; for each organization, a repository secret
 // METRICS_ORG_TOKEN_<n> holding "<organization login> <token>". The workflow passes each slot by
 // name (passing all secrets at once looks like a secret dump and can get the workflow held by
-// GitHub); a slot without a secret arrives empty and is skipped. Slot names are public (the
-// workflow file and the step's log), so <n> is a number, never an organization's name.
+// GitHub). A slot without a secret gets METRICS_TOKEN instead, so the step's log shows *** for
+// every slot and does not tell how many are in use; such a slot is skipped. Slot names are
+// public (the workflow file and the step's log), so <n> is a number, never an organization's name.
 
 const ORG_TOKEN_PREFIX = "METRICS_ORG_TOKEN_";
 
@@ -57,7 +58,8 @@ function orgTokens() {
     if (!/^\d+$/.test(name.slice(ORG_TOKEN_PREFIX.length))) {
       throw new Error(`A ${ORG_TOKEN_PREFIX}* slot is not numbered`);
     }
-    if (!value.trim()) continue;
+    // An unused slot: METRICS_TOKEN stands in for it (see the header), or empty outside Actions.
+    if (!value.trim() || value === process.env.METRICS_TOKEN) continue;
     const parts = value.trim().split(/\s+/);
     // The value names the organization: only the secret's name goes to the logs.
     if (parts.length !== 2) throw new Error(`Secret ${name} is not "<organization login> <token>"`);
