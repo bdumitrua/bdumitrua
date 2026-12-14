@@ -91,7 +91,7 @@ function git(step, args, options = {}) {
 }
 
 export function cloneRepo(repo, dir) {
-  const auth = Buffer.from(`x-access-token:${process.env.METRICS_TOKEN}`).toString("base64");
+  const auth = Buffer.from(`x-access-token:${repo.token}`).toString("base64");
   // The header goes through the environment, so the token is not in git's process arguments.
   git("clone", [
     "--config-env=http.extraHeader=METRICS_AUTH_HEADER",
