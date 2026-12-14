@@ -1,9 +1,10 @@
 // GitHub access shared by the activity blocks: my repos and my organizations' repos, the branches
 // to count, my commits. Tokens are fine-grained, Contents and Metadata read-only on all repos of
 // one owner: METRICS_TOKEN for my account; for each organization, a repository secret
-// METRICS_ORG_TOKEN_<n> holding "<organization login> <token>", which reaches the script in
-// METRICS_SECRETS, the JSON of all the repository's secrets. Secret names are printed in the
-// public run log (the step's env block), so the suffix is a plain number, never the org's name.
+// METRICS_ORG_TOKEN_<n> holding "<organization login> <token>". The workflow passes each slot by
+// name (passing all secrets at once looks like a secret dump and can get the workflow held by
+// GitHub); a slot without a secret arrives empty and is skipped. Slot names are public (the
+// workflow file and the step's log), so <n> is a number, never an organization's name.
 
 const ORG_TOKEN_PREFIX = "METRICS_ORG_TOKEN_";
 
@@ -46,13 +47,18 @@ async function branchNames(cred, owner, name) {
   return names;
 }
 
-// The organizations with a token, from the METRICS_ORG_TOKEN_* secrets, as
+// The organizations with a token, from the METRICS_ORG_TOKEN_<n> environment variables, as
 // [{ login, token, name }]: name is the secret's, so each one is also a cred.
 function orgTokens() {
   const orgs = new Map();
-  for (const [name, value] of Object.entries(JSON.parse(process.env.METRICS_SECRETS || "{}"))) {
-    if (!name.toUpperCase().startsWith(ORG_TOKEN_PREFIX)) continue;
-    const parts = String(value).trim().split(/\s+/);
+  for (const [name, value] of Object.entries(process.env)) {
+    if (!name.startsWith(ORG_TOKEN_PREFIX)) continue;
+    // Not naming the slot: its name may be the organization's.
+    if (!/^\d+$/.test(name.slice(ORG_TOKEN_PREFIX.length))) {
+      throw new Error(`A ${ORG_TOKEN_PREFIX}* slot is not numbered`);
+    }
+    if (!value.trim()) continue;
+    const parts = value.trim().split(/\s+/);
     // The value names the organization: only the secret's name goes to the logs.
     if (parts.length !== 2) throw new Error(`Secret ${name} is not "<organization login> <token>"`);
     // Actions masks only the whole value: the login and the token on their own are masked too,
