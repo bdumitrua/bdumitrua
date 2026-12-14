@@ -18,10 +18,10 @@ export async function graphql(cred, query, variables, ignore = () => false) {
     headers: { Authorization: `bearer ${cred.token}`, "Content-Type": "application/json" },
     body: JSON.stringify({ query, variables }),
   });
-  // An error page (HTML 502) is not JSON: the status below still tells what happened.
+  // An error page (HTML 502) is not JSON, nor has data: the status below tells what happened.
   const body = await res.json().catch(() => ({}));
   // GraphQL error messages name the repo; the logs of this public repo get only the error types.
-  if (!res.ok || (body.errors ?? []).some((e) => !ignore(e))) {
+  if (!res.ok || !body.data || (body.errors ?? []).some((e) => !ignore(e))) {
     const types = (body.errors ?? []).map((e) => e.type ?? "unknown").join(", ");
     throw new Error(`GraphQL failed with ${cred.name}: HTTP ${res.status}${types ? `, ${types}` : ""}`);
   }
@@ -55,17 +55,20 @@ function orgTokens() {
     const parts = String(value).trim().split(/\s+/);
     // The value names the organization: only the secret's name goes to the logs.
     if (parts.length !== 2) throw new Error(`Secret ${name} is not "<organization login> <token>"`);
+    // Actions masks only the whole value: the login and the token on their own are masked too,
+    // in case a later change logs one of them. Outside Actions this would print them.
+    if (process.env.GITHUB_ACTIONS === "true") for (const part of parts) console.log(`::add-mask::${part}`);
     orgs.set(parts[0].toLowerCase(), { login: parts[0], token: parts[1], name });
   }
   return [...orgs.values()];
 }
 
 const REPO_PAGE = `pageInfo { hasNextPage endCursor }
-  nodes { nameWithOwner isFork parent { nameWithOwner } defaultBranchRef { name } }`;
+  nodes { nameWithOwner parent { nameWithOwner } defaultBranchRef { name } }`;
 
 // A fork's private upstream of another owner is not readable with the fork owner's token:
 // GitHub answers with a FORBIDDEN error on that parent, which comes back as null.
-const parentError = (e) => e.path?.includes("parent");
+const parentError = (e) => e.type === "FORBIDDEN" && e.path?.includes("parent");
 
 // Non-empty repos owned by the organization (org = login) or, without org, by my account.
 async function listRepos(cred, org) {
