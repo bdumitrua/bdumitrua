@@ -21,8 +21,9 @@ jobs:
       # METRICS_TOKEN: fine-grained, read-only Contents and Metadata on all my repos.
       # METRICS_ORG_TOKEN_<n>: "<organization login> <token>", one organization each
       # (scripts/lib/github.mjs). A slot without a secret is empty and skipped; a sixth
-      # organization needs one more line here. Each slot is listed by name: passing all secrets
-      # at once gets the workflow held by GitHub as possibly malicious.
+      # organization needs one more line here. Slot names are public (this file and the step's
+      # log): number them, never name an organization. Each slot is listed by name: passing all
+      # secrets at once can get the workflow held by GitHub as possibly malicious.
       - name: Render activity
         env:
           METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}
