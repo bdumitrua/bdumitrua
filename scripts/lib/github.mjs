@@ -1,35 +1,38 @@
 // GitHub access shared by the activity blocks: my repos and my organizations' repos, the branches
 // to count, my commits. Tokens are fine-grained, Contents and Metadata read-only on all repos of
 // one owner: METRICS_TOKEN for my account; for each organization, a repository secret
-// METRICS_ORG_TOKEN_<anything> holding "<organization login> <token>", which reaches the script
-// in METRICS_SECRETS, the JSON of all the repository's secrets.
+// METRICS_ORG_TOKEN_<n> holding "<organization login> <token>", which reaches the script in
+// METRICS_SECRETS, the JSON of all the repository's secrets. Secret names are printed in the
+// public run log (the step's env block), so the suffix is a plain number, never the org's name.
 
 const ORG_TOKEN_PREFIX = "METRICS_ORG_TOKEN_";
 
 // Branches counted besides the default one: release and deployment branches.
 const EXTRA_BRANCHES = /^(release|releases|production|prod|stage|staging|develop|dev)([/-].*)?$/;
 
-export async function graphql(token, query, variables) {
+// cred = { token, name }: name is the secret the token comes from, shown when a call fails.
+export async function graphql(cred, query, variables) {
   const res = await fetch("https://api.github.com/graphql", {
     method: "POST",
-    headers: { Authorization: `bearer ${token}`, "Content-Type": "application/json" },
+    headers: { Authorization: `bearer ${cred.token}`, "Content-Type": "application/json" },
     body: JSON.stringify({ query, variables }),
   });
-  const body = await res.json();
+  // An error page (HTML 502) is not JSON: the status below still tells what happened.
+  const body = await res.json().catch(() => ({}));
   // GraphQL error messages name the repo; the logs of this public repo get only the error types.
   if (!res.ok || body.errors) {
     const types = (body.errors ?? []).map((e) => e.type ?? "unknown").join(", ");
-    throw new Error(`GraphQL failed: HTTP ${res.status}${types ? `, ${types}` : ""}`);
+    throw new Error(`GraphQL failed with ${cred.name}: HTTP ${res.status}${types ? `, ${types}` : ""}`);
   }
   return body.data;
 }
 
-async function branchNames(token, owner, name) {
+async function branchNames(cred, owner, name) {
   const names = [];
   let cursor = null;
   do {
     const data = await graphql(
-      token,
+      cred,
       `query($owner: String!, $name: String!, $cursor: String) { repository(owner: $owner, name: $name) {
         refs(refPrefix: "refs/heads/", first: 100, after: $cursor) { pageInfo { hasNextPage endCursor } nodes { name } } } }`,
       { owner, name, cursor },
@@ -42,15 +45,15 @@ async function branchNames(token, owner, name) {
   return names;
 }
 
-// The organizations with a token, as [{ login, token }], from the METRICS_ORG_TOKEN_* secrets.
+// The organizations with a token, as [{ login, token, name }], from the METRICS_ORG_TOKEN_* secrets.
 function orgTokens() {
   const orgs = new Map();
   for (const [name, value] of Object.entries(JSON.parse(process.env.METRICS_SECRETS || "{}"))) {
     if (!name.toUpperCase().startsWith(ORG_TOKEN_PREFIX)) continue;
     const parts = String(value).trim().split(/\s+/);
-    // Neither the secret's name nor its value goes to the logs: both may name the organization.
-    if (parts.length !== 2) throw new Error(`A ${ORG_TOKEN_PREFIX}* secret is not "<organization login> <token>"`);
-    orgs.set(parts[0].toLowerCase(), { login: parts[0], token: parts[1] });
+    // The value names the organization: only the secret's name goes to the logs.
+    if (parts.length !== 2) throw new Error(`Secret ${name} is not "<organization login> <token>"`);
+    orgs.set(parts[0].toLowerCase(), { login: parts[0], token: parts[1], name });
   }
   return [...orgs.values()];
 }
@@ -59,19 +62,19 @@ const REPO_PAGE = `pageInfo { hasNextPage endCursor }
   nodes { nameWithOwner isFork parent { nameWithOwner } defaultBranchRef { name } }`;
 
 // Non-empty repos owned by the organization (org = login) or, without org, by my account.
-async function listRepos(token, org) {
+async function listRepos(cred, org) {
   const repos = [];
   let cursor = null;
   do {
     const data = org
       ? await graphql(
-          token,
-          `query($org: String!, $cursor: String) {
-            organization(login: $org) { repositories(first: 100, after: $cursor) { ${REPO_PAGE} } } }`,
+          cred,
+          `query($org: String!, $cursor: String) { organization(login: $org) {
+            repositories(first: 100, after: $cursor, ownerAffiliations: OWNER) { ${REPO_PAGE} } } }`,
           { org, cursor },
         )
       : await graphql(
-          token,
+          cred,
           `query($cursor: String) {
             viewer { repositories(first: 100, after: $cursor, ownerAffiliations: OWNER) { ${REPO_PAGE} } } }`,
           { cursor },
@@ -83,44 +86,57 @@ async function listRepos(token, org) {
   return repos;
 }
 
-// My repos, then my organizations' repos, with the branches to count: the default branch plus
-// release/deployment ones; in forks, also every branch the upstream repo does not have
-// (branches I created there). Each repo carries the token that reads it.
+// Branches of the fork's upstream repo, or null when no token can read it (a private upstream
+// of an owner without a token): then the fork counts only its default and release branches.
+async function upstreamBranches(repo, cred, creds) {
+  const [owner, name] = repo.parent.nameWithOwner.split("/");
+  try {
+    return new Set(await branchNames(creds.get(owner.toLowerCase()) ?? cred, owner, name));
+  } catch {
+    console.log("A fork's upstream repo is not readable: counting only its default and release branches");
+    return null;
+  }
+}
+
+// My repos, then my organizations' repos, with the branches to count: the default branch first,
+// then release/deployment ones; in forks, also every branch the upstream repo does not have
+// (branches I created there). Each repo carries the credential that reads it.
 export async function myRepos() {
-  const token = process.env.METRICS_TOKEN;
-  const { viewer } = await graphql(token, "query { viewer { id login } }");
-  const owners = [{ login: viewer.login, token, org: null }, ...orgTokens().map((o) => ({ ...o, org: o.login }))];
+  const own = { token: process.env.METRICS_TOKEN, name: "METRICS_TOKEN" };
+  const { viewer } = await graphql(own, "query { viewer { id login } }");
+  const owners = [
+    { login: viewer.login, org: null, cred: own },
+    ...orgTokens().map((o) => ({ login: o.login, org: o.login, cred: { token: o.token, name: o.name } })),
+  ];
   // An upstream repo of an owner with a token is read with that token: it may be private.
-  const tokens = new Map(owners.map((o) => [o.login.toLowerCase(), o.token]));
+  const creds = new Map(owners.map((o) => [o.login.toLowerCase(), o.cred]));
   const repos = [];
-  for (const owner of owners) {
-    for (const repo of await listRepos(owner.token, owner.org)) {
-      const [ownerLogin, name] = repo.nameWithOwner.split("/");
-      const all = await branchNames(owner.token, ownerLogin, name);
-      let upstream = null;
-      if (repo.isFork && repo.parent) {
-        const [parentOwner, parentName] = repo.parent.nameWithOwner.split("/");
-        const parentToken = tokens.get(parentOwner.toLowerCase()) ?? owner.token;
-        upstream = new Set(await branchNames(parentToken, parentOwner, parentName));
-      }
-      const branches = all.filter(
-        (b) => b === repo.defaultBranchRef.name || EXTRA_BRANCHES.test(b) || (upstream && !upstream.has(b)),
-      );
-      repos.push({ owner: ownerLogin, name, branches, author: viewer.id, token: owner.token });
+  for (const { org, cred } of owners) {
+    for (const repo of await listRepos(cred, org)) {
+      const [owner, name] = repo.nameWithOwner.split("/");
+      const all = await branchNames(cred, owner, name);
+      const upstream = repo.isFork && repo.parent ? await upstreamBranches(repo, cred, creds) : null;
+      const main = repo.defaultBranchRef.name;
+      const others = all.filter((b) => b !== main && (EXTRA_BRANCHES.test(b) || (upstream && !upstream.has(b))));
+      repos.push({ owner, name, branches: [main, ...others], author: viewer.id, cred });
     }
   }
   return repos;
 }
 
 // All my commits in the repo's counted branches, as Map<oid, authoredDate>.
-// A commit merged into several counted branches appears once.
+// A commit merged into several counted branches appears once. History comes newest first, so
+// after the default branch, a page of only known commits means the branch has joined history
+// already read, and its paging stops there. A commit of mine only on that branch and older
+// than the join point is missed: a rare case, traded for not paging through all my history
+// once per release branch.
 export async function myCommits(repo) {
   const commits = new Map();
-  for (const branch of repo.branches) {
+  for (const [i, branch] of repo.branches.entries()) {
     let cursor = null;
     do {
       const data = await graphql(
-        repo.token,
+        repo.cred,
         `query($owner: String!, $name: String!, $branch: String!, $author: ID!, $cursor: String) {
           repository(owner: $owner, name: $name) { ref(qualifiedName: $branch) { target { ... on Commit {
             history(first: 100, after: $cursor, author: { id: $author }) {
@@ -129,8 +145,9 @@ export async function myCommits(repo) {
       );
       const history = data.repository.ref?.target?.history;
       if (!history) break;
+      const known = history.nodes.every((c) => commits.has(c.oid));
       for (const c of history.nodes) commits.set(c.oid, c.authoredDate);
-      cursor = history.pageInfo.hasNextPage ? history.pageInfo.endCursor : null;
+      cursor = history.pageInfo.hasNextPage && !(i > 0 && known) ? history.pageInfo.endCursor : null;
     } while (cursor);
   }
   return commits;

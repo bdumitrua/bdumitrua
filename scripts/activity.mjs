@@ -1,6 +1,6 @@
 // Builds metrics/activity.svg for the profile README: the languages block over the time of day block.
 // Also writes the same numbers to metrics/activity.json (next to the SVG) for a text history.
-// Usage: METRICS_TOKEN=... [METRICS_SECRETS='{"METRICS_ORG_TOKEN_X":"<org> <token>"}'] \
+// Usage: METRICS_TOKEN=... [METRICS_SECRETS='{"METRICS_ORG_TOKEN_1":"<org> <token>"}'] \
 //          node scripts/activity.mjs [output.svg]
 //        node scripts/activity.mjs --sample [output.svg]   (fake numbers, for previews)
 // Actions logs of a public repo are public: progress lines carry no repo or branch names.
@@ -45,7 +45,7 @@ async function collect() {
       if (commits.size) {
         const dir = join(tmp, String(i));
         cloneRepo(repo, dir);
-        addRepoLines(dir, repo, commits, resolve, stats);
+        addRepoLines(dir, commits, resolve, stats);
         rmSync(dir, { recursive: true, force: true });
       }
       console.log(`[${i + 1}/${repos.length}] (${elapsed()})`);
