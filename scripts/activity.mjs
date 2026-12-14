@@ -1,12 +1,13 @@
 // Builds metrics/activity.svg for the profile README: the languages block over the time of day block.
 // Also writes the same numbers to metrics/activity.json (next to the SVG) for a text history.
-// Usage: METRICS_TOKEN=... node scripts/activity.mjs [output.svg]
+// Usage: METRICS_TOKEN=... [METRICS_SECRETS='{"METRICS_ORG_TOKEN_1":"<org> <token>"}'] \
+//          node scripts/activity.mjs [output.svg]
 //        node scripts/activity.mjs --sample [output.svg]   (fake numbers, for previews)
 // Actions logs of a public repo are public: progress lines carry no repo or branch names.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { ownRepos, myCommits } from "./lib/github.mjs";
+import { myRepos, myCommits } from "./lib/github.mjs";
 import { stack } from "./lib/svg.mjs";
 import { LIMIT, loadLinguist, cloneRepo, addRepoLines, renderLanguages } from "./languages.mjs";
 import { PERIODS, TIME_ZONE, countPeriods, renderTimeOfDay } from "./time-of-day.mjs";
@@ -26,7 +27,7 @@ async function collect() {
   const started = Date.now();
   const elapsed = () => `${((Date.now() - started) / 1000).toFixed(0)}s`;
   const resolve = await loadLinguist();
-  const repos = await ownRepos();
+  const repos = await myRepos();
   console.log(`Found ${repos.length} repos (${elapsed()})`);
   const stats = { all: new Map(), recent: new Map(), colors: new Map() };
   const dates = [];
@@ -44,7 +45,7 @@ async function collect() {
       if (commits.size) {
         const dir = join(tmp, String(i));
         cloneRepo(repo, dir);
-        addRepoLines(dir, repo, commits, resolve, stats);
+        addRepoLines(dir, commits, resolve, stats);
         rmSync(dir, { recursive: true, force: true });
       }
       console.log(`[${i + 1}/${repos.length}] (${elapsed()})`);

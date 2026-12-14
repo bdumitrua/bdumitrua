@@ -91,9 +91,9 @@ function git(step, args, options = {}) {
 }
 
 export function cloneRepo(repo, dir) {
-  const auth = Buffer.from(`x-access-token:${process.env.METRICS_TOKEN}`).toString("base64");
+  const auth = Buffer.from(`x-access-token:${repo.cred.token}`).toString("base64");
   // The header goes through the environment, so the token is not in git's process arguments.
-  git("clone", [
+  git(`clone with ${repo.cred.name}`, [
     "--config-env=http.extraHeader=METRICS_AUTH_HEADER",
     "clone", "--bare", "--no-tags", "--quiet",
     `https://github.com/${repo.owner}/${repo.name}.git`, dir,
@@ -101,14 +101,22 @@ export function cloneRepo(repo, dir) {
 }
 
 // Adds lines from my commits in the clone to stats = { all: Map, recent: Map, colors: Map }.
+// Only my commits are diffed: --no-walk takes exactly the oids given on stdin. A commit the
+// clone lacks (a branch force-pushed after the API listed it) is left out first: git log would
+// fail on it.
 // -M credits a moved file only with the lines that changed; remerge diffs credit a merge only
 // with the lines written while resolving it; -z keeps non-ASCII paths unquoted.
-export function addRepoLines(dir, repo, commits, resolve, stats, now = Date.now()) {
+export function addRepoLines(dir, commits, resolve, stats, now = Date.now()) {
   const recentSince = now - RECENT_DAYS * 86400_000;
+  const stdin = (oids) => ({ encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], input: oids.join("\n") + "\n" });
+  const present = git("cat-file", ["--git-dir", dir, "cat-file", "--batch-check=%(objectname) %(objecttype)"],
+    stdin([...commits.keys()]))
+    .split("\n").filter((line) => line.endsWith(" commit")).map((line) => line.split(" ")[0]);
+  if (!present.length) return;
   const log = git("log", [
-    "--git-dir", dir, "log", "--numstat", "-z", "-M", "--diff-merges=remerge", "--format=@%H",
-    ...repo.branches.map((b) => `refs/heads/${b}`), "--",
-  ], { encoding: "utf8" });
+    "--git-dir", dir, "log", "--no-walk", "--stdin", "--numstat", "-z", "-M", "--diff-merges=remerge",
+    "--format=@%H",
+  ], stdin(present));
   const tokens = log.split("\0");
   let mine = false, recent = false;
   for (let i = 0; i < tokens.length; i++) {
@@ -124,7 +132,7 @@ export function addRepoLines(dir, repo, commits, resolve, stats, now = Date.now(
     if (!token.includes("\t")) continue;
     let [added, , path] = token.split("\t");
     if (path === "") path = tokens[(i += 2)]; // rename: the old path, then the new one
-    // Someone else's commit, a binary file, or nothing added (a deletion or a pure move).
+    // Not a listed commit, a binary file, or nothing added (a deletion or a pure move).
     if (!mine || added === "-" || added === "0") continue;
     const lang = resolve(path);
     if (!lang) continue;

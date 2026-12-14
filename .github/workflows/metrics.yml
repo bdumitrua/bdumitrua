@@ -19,9 +19,12 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # METRICS_TOKEN: fine-grained, read-only Contents and Metadata on all my repos.
+      # METRICS_SECRETS: all secrets, for the METRICS_ORG_TOKEN_<n> ones (scripts/lib/github.mjs).
+      # The step header prints their names: name them by number, never by organization.
       - name: Render activity
         env:
           METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}
+          METRICS_SECRETS: ${{ toJSON(secrets) }}
         run: node scripts/activity.mjs metrics/activity.svg
 
       - name: Commit
