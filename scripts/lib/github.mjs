@@ -11,7 +11,8 @@ const ORG_TOKEN_PREFIX = "METRICS_ORG_TOKEN_";
 const EXTRA_BRANCHES = /^(release|releases|production|prod|stage|staging|develop|dev)([/-].*)?$/;
 
 // cred = { token, name }: name is the secret the token comes from, shown when a call fails.
-export async function graphql(cred, query, variables) {
+// ignore(error) marks GraphQL errors the caller can live with: their fields come back null.
+export async function graphql(cred, query, variables, ignore = () => false) {
   const res = await fetch("https://api.github.com/graphql", {
     method: "POST",
     headers: { Authorization: `bearer ${cred.token}`, "Content-Type": "application/json" },
@@ -20,7 +21,7 @@ export async function graphql(cred, query, variables) {
   // An error page (HTML 502) is not JSON: the status below still tells what happened.
   const body = await res.json().catch(() => ({}));
   // GraphQL error messages name the repo; the logs of this public repo get only the error types.
-  if (!res.ok || body.errors) {
+  if (!res.ok || (body.errors ?? []).some((e) => !ignore(e))) {
     const types = (body.errors ?? []).map((e) => e.type ?? "unknown").join(", ");
     throw new Error(`GraphQL failed with ${cred.name}: HTTP ${res.status}${types ? `, ${types}` : ""}`);
   }
@@ -45,7 +46,8 @@ async function branchNames(cred, owner, name) {
   return names;
 }
 
-// The organizations with a token, as [{ login, token, name }], from the METRICS_ORG_TOKEN_* secrets.
+// The organizations with a token, from the METRICS_ORG_TOKEN_* secrets, as
+// [{ login, token, name }]: name is the secret's, so each one is also a cred.
 function orgTokens() {
   const orgs = new Map();
   for (const [name, value] of Object.entries(JSON.parse(process.env.METRICS_SECRETS || "{}"))) {
@@ -61,6 +63,10 @@ function orgTokens() {
 const REPO_PAGE = `pageInfo { hasNextPage endCursor }
   nodes { nameWithOwner isFork parent { nameWithOwner } defaultBranchRef { name } }`;
 
+// A fork's private upstream of another owner is not readable with the fork owner's token:
+// GitHub answers with a FORBIDDEN error on that parent, which comes back as null.
+const parentError = (e) => e.path?.includes("parent");
+
 // Non-empty repos owned by the organization (org = login) or, without org, by my account.
 async function listRepos(cred, org) {
   const repos = [];
@@ -72,12 +78,14 @@ async function listRepos(cred, org) {
           `query($org: String!, $cursor: String) { organization(login: $org) {
             repositories(first: 100, after: $cursor, ownerAffiliations: OWNER) { ${REPO_PAGE} } } }`,
           { org, cursor },
+          parentError,
         )
       : await graphql(
           cred,
           `query($cursor: String) {
             viewer { repositories(first: 100, after: $cursor, ownerAffiliations: OWNER) { ${REPO_PAGE} } } }`,
           { cursor },
+          parentError,
         );
     const page = (org ? data.organization : data.viewer).repositories;
     repos.push(...page.nodes.filter((r) => r.defaultBranchRef));
@@ -86,36 +94,20 @@ async function listRepos(cred, org) {
   return repos;
 }
 
-// Branches of the fork's upstream repo, or null when no token can read it (a private upstream
-// of an owner without a token): then the fork counts only its default and release branches.
-async function upstreamBranches(repo, cred, creds) {
-  const [owner, name] = repo.parent.nameWithOwner.split("/");
-  try {
-    return new Set(await branchNames(creds.get(owner.toLowerCase()) ?? cred, owner, name));
-  } catch {
-    console.log("A fork's upstream repo is not readable: counting only its default and release branches");
-    return null;
-  }
-}
-
 // My repos, then my organizations' repos, with the branches to count: the default branch first,
 // then release/deployment ones; in forks, also every branch the upstream repo does not have
-// (branches I created there). Each repo carries the credential that reads it.
+// (branches I created there). A fork whose upstream is not readable counts only the first two.
+// Each repo carries the credential that reads it.
 export async function myRepos() {
   const own = { token: process.env.METRICS_TOKEN, name: "METRICS_TOKEN" };
-  const { viewer } = await graphql(own, "query { viewer { id login } }");
-  const owners = [
-    { login: viewer.login, org: null, cred: own },
-    ...orgTokens().map((o) => ({ login: o.login, org: o.login, cred: { token: o.token, name: o.name } })),
-  ];
-  // An upstream repo of an owner with a token is read with that token: it may be private.
-  const creds = new Map(owners.map((o) => [o.login.toLowerCase(), o.cred]));
+  const { viewer } = await graphql(own, "query { viewer { id } }");
+  const owners = [{ org: null, cred: own }, ...orgTokens().map((o) => ({ org: o.login, cred: o }))];
   const repos = [];
   for (const { org, cred } of owners) {
     for (const repo of await listRepos(cred, org)) {
       const [owner, name] = repo.nameWithOwner.split("/");
       const all = await branchNames(cred, owner, name);
-      const upstream = repo.isFork && repo.parent ? await upstreamBranches(repo, cred, creds) : null;
+      const upstream = repo.parent && new Set(await branchNames(cred, ...repo.parent.nameWithOwner.split("/")));
       const main = repo.defaultBranchRef.name;
       const others = all.filter((b) => b !== main && (EXTRA_BRANCHES.test(b) || (upstream && !upstream.has(b))));
       repos.push({ owner, name, branches: [main, ...others], author: viewer.id, cred });
