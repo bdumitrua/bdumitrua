@@ -20,18 +20,18 @@ jobs:
 
       # METRICS_TOKEN: fine-grained, read-only Contents and Metadata on all my repos.
       # METRICS_ORG_TOKEN_<n>: "<organization login> <token>", one organization each
-      # (scripts/lib/github.mjs). A slot without a secret is empty and skipped; a sixth
-      # organization needs one more line here. Slot names are public (this file and the step's
+      # (scripts/lib/github.mjs). A slot without a secret gets METRICS_TOKEN, so the log shows
+      # *** for every slot, and the script skips it. A sixth organization needs one more line here. Slot names are public (this file and the step's
       # log): number them, never name an organization. Each slot is listed by name: passing all
       # secrets at once can get the workflow held by GitHub as possibly malicious.
       - name: Render activity
         env:
           METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}
-          METRICS_ORG_TOKEN_1: ${{ secrets.METRICS_ORG_TOKEN_1 }}
-          METRICS_ORG_TOKEN_2: ${{ secrets.METRICS_ORG_TOKEN_2 }}
-          METRICS_ORG_TOKEN_3: ${{ secrets.METRICS_ORG_TOKEN_3 }}
-          METRICS_ORG_TOKEN_4: ${{ secrets.METRICS_ORG_TOKEN_4 }}
-          METRICS_ORG_TOKEN_5: ${{ secrets.METRICS_ORG_TOKEN_5 }}
+          METRICS_ORG_TOKEN_1: ${{ secrets.METRICS_ORG_TOKEN_1 || secrets.METRICS_TOKEN }}
+          METRICS_ORG_TOKEN_2: ${{ secrets.METRICS_ORG_TOKEN_2 || secrets.METRICS_TOKEN }}
+          METRICS_ORG_TOKEN_3: ${{ secrets.METRICS_ORG_TOKEN_3 || secrets.METRICS_TOKEN }}
+          METRICS_ORG_TOKEN_4: ${{ secrets.METRICS_ORG_TOKEN_4 || secrets.METRICS_TOKEN }}
+          METRICS_ORG_TOKEN_5: ${{ secrets.METRICS_ORG_TOKEN_5 || secrets.METRICS_TOKEN }}
         run: node scripts/activity.mjs metrics/activity.svg
 
       - name: Commit
