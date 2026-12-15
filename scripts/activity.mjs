@@ -1,7 +1,7 @@
 // Builds metrics/activity.svg for the profile README: the languages block over the time of day block.
 // Also writes the same numbers to metrics/activity.json (next to the SVG) for a text history.
 // Usage: METRICS_TOKEN=... [METRICS_ORG_TOKEN_1="<org> <token>" ...] \
-//          node scripts/activity.mjs [output.svg]
+//          [METRICS_SKIP_UNTIL="<owner>/<name> <hash>"] node scripts/activity.mjs [output.svg]
 //        node scripts/activity.mjs --sample [output.svg]   (fake numbers, for previews)
 // Actions logs of a public repo are public: progress lines carry no repo or branch names.
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
@@ -17,9 +17,27 @@ const sample = args.includes("--sample");
 const output = args.find((a) => !a.startsWith("--")) ?? "metrics/activity.svg";
 
 function sampleData() {
-  const colors = new Map([["PHP", "#4F5D95"], ["TypeScript", "#3178c6"], ["Go", "#00ADD8"], ["Blade", "#f7523f"], ["CSS", "#663399"], ["Shell", "#89e051"]]);
-  const all = new Map([["PHP", 182400], ["TypeScript", 120300], ["Go", 21800], ["Blade", 15200], ["CSS", 9100], ["Shell", 2100]]);
-  const recent = new Map([["TypeScript", 6150], ["Go", 1200], ["Shell", 300]]);
+  const colors = new Map([
+    ["PHP", "#4F5D95"],
+    ["TypeScript", "#3178c6"],
+    ["Go", "#00ADD8"],
+    ["Blade", "#f7523f"],
+    ["CSS", "#663399"],
+    ["Shell", "#89e051"],
+  ]);
+  const all = new Map([
+    ["PHP", 182400],
+    ["TypeScript", 120300],
+    ["Go", 21800],
+    ["Blade", 15200],
+    ["CSS", 9100],
+    ["Shell", 2100],
+  ]);
+  const recent = new Map([
+    ["TypeScript", 6150],
+    ["Go", 1200],
+    ["Shell", 300],
+  ]);
   return { stats: { all, recent, colors }, periods: [126, 264, 278, 177] };
 }
 
