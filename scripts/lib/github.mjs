@@ -21,11 +21,15 @@ const EXTRA_BRANCHES = /^(release|releases|production|prod|stage|staging|develop
 // cred = { token, name }: name is the secret the token comes from, shown when a call fails.
 // ignore(error) marks GraphQL errors the caller can live with: their fields come back null.
 export async function graphql(cred, query, variables, ignore = () => false) {
-  const res = await fetch("https://api.github.com/graphql", {
-    method: "POST",
-    headers: { Authorization: `bearer ${cred.token}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ query, variables }),
-  });
+  const request = () =>
+    fetch("https://api.github.com/graphql", {
+      method: "POST",
+      headers: { Authorization: `bearer ${cred.token}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ query, variables }),
+    });
+  // A pooled connection GitHub closed while a long clone kept it idle fails at once ("other side
+  // closed"): one retry opens a new one. HTTP errors are not retried; the check below reports them.
+  const res = await request().catch(() => request());
   // An error page (HTML 502) is not JSON, nor has data: the status below tells what happened.
   const body = await res.json().catch(() => ({}));
   // GraphQL error messages name the repo; the logs of this public repo get only the error types.

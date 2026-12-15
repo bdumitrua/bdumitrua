@@ -99,3 +99,16 @@ test("ACT-5 in Actions the repo name and the hash of every line are masked", asy
   const masks = log.mock.calls.map((c) => c.arguments[0]);
   assert.ok(masks.includes("::add-mask::Org/New") && masks.includes("::add-mask::2222222"), masks.join(", "));
 });
+
+test("ACT-6 a GitHub API request that fails on the network is retried once, a second failure fails the run", async () => {
+  const fake = fakeGitHub({ "me/old": [A2, A1] });
+  let failures = 0;
+  globalThis.fetch.mock.mockImplementation(async (...args) => {
+    if (failures-- > 0) throw new TypeError("fetch failed");
+    return fake(...args);
+  });
+  failures = 1;
+  assert.deepEqual(await counted(), { "me/old": [A2, A1] });
+  failures = 2;
+  await assert.rejects(counted(), { name: "TypeError", message: "fetch failed" });
+});
