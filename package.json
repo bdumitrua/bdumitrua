@@ -1,0 +1,10 @@
+{
+  "private": true,
+  "scripts": {
+    "test": "node --test",
+    "format": "prettier --write"
+  },
+  "devDependencies": {
+    "prettier": "3.10.3"
+  }
+}
