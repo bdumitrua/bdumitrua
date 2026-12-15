@@ -9,7 +9,8 @@
 //
 // A repo copied with rewritten history (new hashes) would count that history twice: in the old
 // repo and in the copy. The secret METRICS_SKIP_UNTIL lists such copies, one "<owner>/<name> <hash>"
-// per line; in the copy, the commit <hash> and the commits before it are not counted.
+// per line: the commit <hash> of that repo and its ancestors are not counted, in any repo, so a
+// further copy pushed with the same hashes is cut too.
 
 const ORG_TOKEN_PREFIX = "METRICS_ORG_TOKEN_";
 const SKIP_UNTIL = "METRICS_SKIP_UNTIL";
@@ -131,9 +132,11 @@ async function listRepos(cred, org) {
 // My repos, then my organizations' repos, with the branches to count: the default branch first,
 // then release/deployment ones; in forks, also every branch the upstream repo does not have
 // (branches I created there). A fork whose upstream is not readable counts only the first two.
-// Each repo carries the credential that reads it, and its copied history from METRICS_SKIP_UNTIL.
+// Each repo carries the credential that reads it, and the copied commits (METRICS_SKIP_UNTIL),
+// one set shared by all repos.
 export async function myRepos() {
   const copies = skipUntil();
+  const copied = new Set();
   const own = { token: process.env.METRICS_TOKEN, name: "METRICS_TOKEN" };
   const { viewer } = await graphql(own, "query { viewer { id } }");
   const owners = [{ org: null, cred: own }, ...orgTokens().map((o) => ({ org: o.login, cred: o }))];
@@ -145,12 +148,14 @@ export async function myRepos() {
       const upstream = repo.parent && new Set(await branchNames(cred, ...repo.parent.nameWithOwner.split("/")));
       const main = repo.defaultBranchRef.name;
       const others = all.filter((b) => b !== main && (EXTRA_BRANCHES.test(b) || (upstream && !upstream.has(b))));
-      const copied = copies.filter((c) => c.repo === repo.nameWithOwner.toLowerCase());
       repos.push({ owner, name, branches: [main, ...others], author: viewer.id, cred, copied });
     }
   }
-  const unknown = copies.find((c) => !repos.some((r) => r.copied.includes(c)));
-  if (unknown) throw new Error(`Secret ${SKIP_UNTIL}, line ${unknown.line}: no counted repo has this name`);
+  for (const copy of copies) {
+    const repo = repos.find((r) => `${r.owner}/${r.name}`.toLowerCase() === copy.repo);
+    if (!repo) throw new Error(`Secret ${SKIP_UNTIL}, line ${copy.line}: no counted repo has this name`);
+    for (const oid of await copiedHistory(repo, copy)) copied.add(oid);
+  }
   return repos;
 }
 
@@ -180,7 +185,7 @@ export async function myCommits(repo) {
       cursor = history.pageInfo.hasNextPage && !(i > 0 && known) ? history.pageInfo.endCursor : null;
     } while (cursor);
   }
-  for (const copy of repo.copied) for (const oid of await copiedHistory(repo, copy)) commits.delete(oid);
+  for (const oid of repo.copied) commits.delete(oid);
   return commits;
 }
 

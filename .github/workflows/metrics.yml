@@ -25,7 +25,7 @@ jobs:
       # log): number them, never name an organization. Each slot is listed by name: passing all
       # secrets at once can get the workflow held by GitHub as possibly malicious.
       # METRICS_SKIP_UNTIL: repos copied with rewritten history, "<owner>/<name> <hash>" per line;
-      # in each, <hash> and the commits before it are not counted (scripts/lib/github.mjs).
+      # the commit <hash> and its ancestors are not counted in any repo (scripts/lib/github.mjs).
       - name: Render activity
         env:
           METRICS_TOKEN: ${{ secrets.METRICS_TOKEN }}

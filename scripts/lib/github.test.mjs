@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { myCommits, myRepos } from "./github.mjs";
 
 const oid = (c) => c.repeat(40);
-const [A1, A2, B1, B2, B3] = ["a", "b", "1", "2", "3"].map(oid);
+const [A1, A2, B1, B2, B3, B4] = ["a", "b", "1", "2", "3", "4"].map(oid);
 
 // A fake GitHub GraphQL API: my account owns every repo in `repos` ("owner/name" -> oids of its
 // only branch, main, newest first), and every commit there is mine.
@@ -50,24 +50,28 @@ const env = { ...process.env };
 beforeEach(() => {
   process.env.METRICS_TOKEN = "token";
   delete process.env.GITHUB_ACTIONS;
-  // The old copy and the new one, whose history up to B2 is the old history rewritten.
-  mock.method(globalThis, "fetch", fakeGitHub({ "me/old": [A2, A1], "org/new": [B3, B2, B1] }));
+  // The old repo; its copy, whose history up to B2 is the old history rewritten; a copy of the copy.
+  mock.method(
+    globalThis,
+    "fetch",
+    fakeGitHub({ "me/old": [A2, A1], "org/new": [B3, B2, B1], "org/prod": [B4, B3, B2, B1] }),
+  );
 });
 afterEach(() => {
   process.env = { ...env };
   mock.restoreAll();
 });
 
-test("ACT-1 commits of a listed repo up to the listed hash are not counted, later ones are", async () => {
+test("ACT-1 commits up to a listed hash are counted in no repo, later ones are", async () => {
   process.env.METRICS_SKIP_UNTIL = "\n  Org/New 2222222  \n";
-  assert.deepEqual(await counted(), { "me/old": [A2, A1], "org/new": [B3] });
+  assert.deepEqual(await counted(), { "me/old": [A2, A1], "org/new": [B3], "org/prod": [B4, B3] });
 });
 
 test("ACT-2 without the secret every commit is counted", async () => {
   delete process.env.METRICS_SKIP_UNTIL;
-  assert.deepEqual(await counted(), { "me/old": [A2, A1], "org/new": [B3, B2, B1] });
+  assert.deepEqual(await counted(), { "me/old": [A2, A1], "org/new": [B3, B2, B1], "org/prod": [B4, B3, B2, B1] });
   process.env.METRICS_SKIP_UNTIL = " \n";
-  assert.deepEqual(await counted(), { "me/old": [A2, A1], "org/new": [B3, B2, B1] });
+  assert.deepEqual(await counted(), { "me/old": [A2, A1], "org/new": [B3, B2, B1], "org/prod": [B4, B3, B2, B1] });
 });
 
 test("ACT-3 a line that is not <owner>/<name> <hash> fails the run naming its line only", async () => {
@@ -82,10 +86,9 @@ test("ACT-3 a line that is not <owner>/<name> <hash> fails the run naming its li
 
 test("ACT-4 a repo the run does not read, or a commit its repo lacks, fails the run naming its line only", async () => {
   process.env.METRICS_SKIP_UNTIL = "org/new 2222222\norg/gone 2222222";
-  await assert.rejects(myRepos(), { message: "Secret METRICS_SKIP_UNTIL, line 2: no counted repo has this name" });
+  await assert.rejects(counted(), { message: "Secret METRICS_SKIP_UNTIL, line 2: no counted repo has this name" });
   process.env.METRICS_SKIP_UNTIL = "org/new 9999999";
-  const repo = (await myRepos()).find((r) => r.name === "new");
-  await assert.rejects(myCommits(repo), { message: "Secret METRICS_SKIP_UNTIL, line 1: its repo has no such commit" });
+  await assert.rejects(counted(), { message: "Secret METRICS_SKIP_UNTIL, line 1: its repo has no such commit" });
 });
 
 test("ACT-5 in Actions the repo name and the hash of every line are masked", async () => {
