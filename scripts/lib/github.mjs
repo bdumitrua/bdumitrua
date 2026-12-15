@@ -6,8 +6,13 @@
 // GitHub). A slot without a secret gets METRICS_TOKEN instead, so the step's log shows *** for
 // every slot and does not tell how many are in use; such a slot is skipped. Slot names are
 // public (the workflow file and the step's log), so <n> is a number, never an organization's name.
+//
+// A repo copied with rewritten history (new hashes) would count that history twice: in the old
+// repo and in the copy. The secret METRICS_SKIP_UNTIL lists such copies, one "<owner>/<name> <hash>"
+// per line; in the copy, the commit <hash> and the commits before it are not counted.
 
 const ORG_TOKEN_PREFIX = "METRICS_ORG_TOKEN_";
+const SKIP_UNTIL = "METRICS_SKIP_UNTIL";
 
 // Branches counted besides the default one: release and deployment branches.
 const EXTRA_BRANCHES = /^(release|releases|production|prod|stage|staging|develop|dev)([/-].*)?$/;
@@ -71,6 +76,24 @@ function orgTokens() {
   return [...orgs.values()];
 }
 
+// The copies from METRICS_SKIP_UNTIL as [{ repo, hash, line }], repo lowercased. Errors name the
+// line, never its value.
+function skipUntil() {
+  const entries = [];
+  for (const [i, text] of (process.env[SKIP_UNTIL] ?? "").split("\n").entries()) {
+    const parts = text.trim().split(/\s+/).filter(Boolean);
+    if (!parts.length) continue;
+    const line = i + 1;
+    if (parts.length !== 2 || !/^[^/]+\/[^/]+$/.test(parts[0]) || !/^[0-9a-f]{7,40}$/i.test(parts[1])) {
+      throw new Error(`Secret ${SKIP_UNTIL}, line ${line}: not "<owner>/<name> <commit hash>"`);
+    }
+    // Actions masks only the whole value: a line of a list is masked on its own.
+    if (process.env.GITHUB_ACTIONS === "true") for (const part of parts) console.log(`::add-mask::${part}`);
+    entries.push({ repo: parts[0].toLowerCase(), hash: parts[1], line });
+  }
+  return entries;
+}
+
 const REPO_PAGE = `pageInfo { hasNextPage endCursor }
   nodes { nameWithOwner parent { nameWithOwner } defaultBranchRef { name } }`;
 
@@ -108,8 +131,9 @@ async function listRepos(cred, org) {
 // My repos, then my organizations' repos, with the branches to count: the default branch first,
 // then release/deployment ones; in forks, also every branch the upstream repo does not have
 // (branches I created there). A fork whose upstream is not readable counts only the first two.
-// Each repo carries the credential that reads it.
+// Each repo carries the credential that reads it, and its copied history from METRICS_SKIP_UNTIL.
 export async function myRepos() {
+  const copies = skipUntil();
   const own = { token: process.env.METRICS_TOKEN, name: "METRICS_TOKEN" };
   const { viewer } = await graphql(own, "query { viewer { id } }");
   const owners = [{ org: null, cred: own }, ...orgTokens().map((o) => ({ org: o.login, cred: o }))];
@@ -121,9 +145,12 @@ export async function myRepos() {
       const upstream = repo.parent && new Set(await branchNames(cred, ...repo.parent.nameWithOwner.split("/")));
       const main = repo.defaultBranchRef.name;
       const others = all.filter((b) => b !== main && (EXTRA_BRANCHES.test(b) || (upstream && !upstream.has(b))));
-      repos.push({ owner, name, branches: [main, ...others], author: viewer.id, cred });
+      const copied = copies.filter((c) => c.repo === repo.nameWithOwner.toLowerCase());
+      repos.push({ owner, name, branches: [main, ...others], author: viewer.id, cred, copied });
     }
   }
+  const unknown = copies.find((c) => !repos.some((r) => r.copied.includes(c)));
+  if (unknown) throw new Error(`Secret ${SKIP_UNTIL}, line ${unknown.line}: no counted repo has this name`);
   return repos;
 }
 
@@ -153,5 +180,27 @@ export async function myCommits(repo) {
       cursor = history.pageInfo.hasNextPage && !(i > 0 && known) ? history.pageInfo.endCursor : null;
     } while (cursor);
   }
+  for (const copy of repo.copied) for (const oid of await copiedHistory(repo, copy)) commits.delete(oid);
   return commits;
+}
+
+// My commits in the history of a METRICS_SKIP_UNTIL hash, the commit itself included: the copy.
+async function copiedHistory(repo, { hash, line }) {
+  const oids = [];
+  let cursor = null;
+  do {
+    const data = await graphql(
+      repo.cred,
+      `query($owner: String!, $name: String!, $commit: String!, $author: ID!, $cursor: String) {
+        repository(owner: $owner, name: $name) { object(expression: $commit) { ... on Commit {
+          history(first: 100, after: $cursor, author: { id: $author }) {
+            pageInfo { hasNextPage endCursor } nodes { oid } } } } } }`,
+      { owner: repo.owner, name: repo.name, commit: hash, author: repo.author, cursor },
+    );
+    const history = data.repository.object?.history;
+    if (!history) throw new Error(`Secret ${SKIP_UNTIL}, line ${line}: its repo has no such commit`);
+    oids.push(...history.nodes.map((c) => c.oid));
+    cursor = history.pageInfo.hasNextPage ? history.pageInfo.endCursor : null;
+  } while (cursor);
+  return oids;
 }
