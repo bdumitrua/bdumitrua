@@ -10,11 +10,11 @@
   <text x="29" y="22" class="title">Most used languages</text>
   <text x="472" y="22" class="note" text-anchor="end">lines I added, overall</text>
   <clipPath id="bar-22"><rect x="10" y="34" width="460" height="8" rx="4"/></clipPath>
-  <g clip-path="url(#bar-22)"><rect x="10" y="34" width="460" height="8" fill="#d1d5da"/><rect x="10.0" y="34" width="168.6" height="8" fill="#4F5D95"/><rect x="178.6" y="34" width="76.8" height="8" fill="#f1e05a"/><rect x="255.4" y="34" width="75.1" height="8" fill="#00ADD8"/><rect x="330.6" y="34" width="69.3" height="8" fill="#3178c6"/><rect x="399.9" y="34" width="29.6" height="8" fill="#ff3e00"/><rect x="429.5" y="34" width="14.3" height="8" fill="#663399"/></g>
+  <g clip-path="url(#bar-22)"><rect x="10" y="34" width="460" height="8" fill="#d1d5da"/><rect x="10.0" y="34" width="168.5" height="8" fill="#4F5D95"/><rect x="178.5" y="34" width="76.8" height="8" fill="#f1e05a"/><rect x="255.3" y="34" width="75.1" height="8" fill="#00ADD8"/><rect x="330.4" y="34" width="69.5" height="8" fill="#3178c6"/><rect x="399.9" y="34" width="29.5" height="8" fill="#ff3e00"/><rect x="429.5" y="34" width="14.3" height="8" fill="#663399"/></g>
   <circle cx="15" cy="59.5" r="4" fill="#4F5D95"/>
   <text x="26" y="64">PHP</text>
   <text x="182" y="64" class="small" text-anchor="end">265.0k lines</text>
-  <text x="230" y="64" class="small" text-anchor="end">36.7%</text>
+  <text x="230" y="64" class="small" text-anchor="end">36.6%</text>
   <circle cx="15" cy="79.5" r="4" fill="#f1e05a"/>
   <text x="26" y="84">JavaScript</text>
   <text x="182" y="84" class="small" text-anchor="end">120.8k lines</text>
@@ -25,7 +25,7 @@
   <text x="230" y="104" class="small" text-anchor="end">16.3%</text>
   <circle cx="255" cy="59.5" r="4" fill="#3178c6"/>
   <text x="266" y="64">TypeScript</text>
-  <text x="422" y="64" class="small" text-anchor="end">109.0k lines</text>
+  <text x="422" y="64" class="small" text-anchor="end">109.4k lines</text>
   <text x="470" y="64" class="small" text-anchor="end">15.1%</text>
   <circle cx="255" cy="79.5" r="4" fill="#ff3e00"/>
   <text x="266" y="84">Svelte</text>
@@ -39,23 +39,23 @@
   <text x="29" y="140" class="title">Recently used languages</text>
   <text x="472" y="140" class="note" text-anchor="end">last 30 days</text>
   <clipPath id="bar-140"><rect x="10" y="152" width="460" height="8" rx="4"/></clipPath>
-  <g clip-path="url(#bar-140)"><rect x="10" y="152" width="460" height="8" fill="#d1d5da"/><rect x="10.0" y="152" width="186.0" height="8" fill="#00ADD8"/><rect x="196.0" y="152" width="120.8" height="8" fill="#3178c6"/><rect x="316.8" y="152" width="75.2" height="8" fill="#ff3e00"/><rect x="392.0" y="152" width="57.8" height="8" fill="#4F5D95"/><rect x="449.8" y="152" width="6.5" height="8" fill="#89e051"/><rect x="456.2" y="152" width="4.5" height="8" fill="#f1e05a"/></g>
+  <g clip-path="url(#bar-140)"><rect x="10" y="152" width="460" height="8" fill="#d1d5da"/><rect x="10.0" y="152" width="191.9" height="8" fill="#00ADD8"/><rect x="201.9" y="152" width="118.2" height="8" fill="#3178c6"/><rect x="320.0" y="152" width="77.6" height="8" fill="#ff3e00"/><rect x="397.7" y="152" width="51.6" height="8" fill="#4F5D95"/><rect x="449.2" y="152" width="6.7" height="8" fill="#89e051"/><rect x="455.9" y="152" width="4.6" height="8" fill="#f1e05a"/></g>
   <circle cx="15" cy="177.5" r="4" fill="#00ADD8"/>
   <text x="26" y="182">Go</text>
   <text x="182" y="182" class="small" text-anchor="end">114.9k lines</text>
-  <text x="230" y="182" class="small" text-anchor="end">40.4%</text>
+  <text x="230" y="182" class="small" text-anchor="end">41.7%</text>
   <circle cx="15" cy="197.5" r="4" fill="#3178c6"/>
   <text x="26" y="202">TypeScript</text>
-  <text x="182" y="202" class="small" text-anchor="end">74.6k lines</text>
-  <text x="230" y="202" class="small" text-anchor="end">26.3%</text>
+  <text x="182" y="202" class="small" text-anchor="end">70.7k lines</text>
+  <text x="230" y="202" class="small" text-anchor="end">25.7%</text>
   <circle cx="15" cy="217.5" r="4" fill="#ff3e00"/>
   <text x="26" y="222">Svelte</text>
   <text x="182" y="222" class="small" text-anchor="end">46.5k lines</text>
-  <text x="230" y="222" class="small" text-anchor="end">16.4%</text>
+  <text x="230" y="222" class="small" text-anchor="end">16.9%</text>
   <circle cx="255" cy="177.5" r="4" fill="#4F5D95"/>
   <text x="266" y="182">PHP</text>
-  <text x="422" y="182" class="small" text-anchor="end">35.7k lines</text>
-  <text x="470" y="182" class="small" text-anchor="end">12.6%</text>
+  <text x="422" y="182" class="small" text-anchor="end">30.9k lines</text>
+  <text x="470" y="182" class="small" text-anchor="end">11.2%</text>
   <circle cx="255" cy="197.5" r="4" fill="#89e051"/>
   <text x="266" y="202">Shell</text>
   <text x="422" y="202" class="small" text-anchor="end">4.0k lines</text>
@@ -78,23 +78,23 @@
   <text x="10" y="48">🌞 Morning</text>
   <text x="210" y="48" class="small" text-anchor="end">213 commits</text>
   <rect x="222" y="40" width="180" height="8" rx="4" fill="#d1d5da" fill-opacity="0.35"/>
-  <rect x="222" y="40" width="21.1" height="8" rx="4" fill="#0366d6"/>
+  <rect x="222" y="40" width="21.0" height="8" rx="4" fill="#0366d6"/>
   <text x="472" y="48" class="small" text-anchor="end">11.7%</text>
   <text x="10" y="70">🌆 Daytime</text>
   <text x="210" y="70" class="small" text-anchor="end">457 commits</text>
   <rect x="222" y="62" width="180" height="8" rx="4" fill="#d1d5da" fill-opacity="0.35"/>
-  <rect x="222" y="62" width="45.3" height="8" rx="4" fill="#0366d6"/>
-  <text x="472" y="70" class="small" text-anchor="end">25.2%</text>
+  <rect x="222" y="62" width="45.1" height="8" rx="4" fill="#0366d6"/>
+  <text x="472" y="70" class="small" text-anchor="end">25.1%</text>
   <text x="10" y="92">🌃 Evening</text>
-  <text x="210" y="92" class="small" text-anchor="end">629 commits</text>
+  <text x="210" y="92" class="small" text-anchor="end">636 commits</text>
   <rect x="222" y="84" width="180" height="8" rx="4" fill="#d1d5da" fill-opacity="0.35"/>
-  <rect x="222" y="84" width="62.4" height="8" rx="4" fill="#0366d6"/>
-  <text x="472" y="92" class="small" text-anchor="end">34.7%</text>
+  <rect x="222" y="84" width="62.8" height="8" rx="4" fill="#0366d6"/>
+  <text x="472" y="92" class="small" text-anchor="end">34.9%</text>
   <text x="10" y="114">🌙 Night</text>
   <text x="210" y="114" class="small" text-anchor="end">516 commits</text>
   <rect x="222" y="106" width="180" height="8" rx="4" fill="#d1d5da" fill-opacity="0.35"/>
-  <rect x="222" y="106" width="51.2" height="8" rx="4" fill="#0366d6"/>
-  <text x="472" y="114" class="small" text-anchor="end">28.4%</text>
+  <rect x="222" y="106" width="51.0" height="8" rx="4" fill="#0366d6"/>
+  <text x="472" y="114" class="small" text-anchor="end">28.3%</text>
   <text x="472" y="138" class="note" text-anchor="end">commits over the last year, Asia/Tbilisi time</text>
 </svg>
 </svg>
