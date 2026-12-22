@@ -2,7 +2,7 @@
 
 Software engineer, currently living in Tbilisi. Full-stack, backend first: Laravel is home, TypeScript covers the frontend, and Go shows up when it makes sense.
 
-**Currently:** working on <a href="https://watchet.dev/"><img src="assets/icons/watchet.svg" height="20" align="texttop" alt=""> Watchet</a> and looking for a job :)
+**Currently:** working on <a href="https://watchet.dev/"><img src="assets/icons/watchet.svg" height="20" align="texttop" alt=""> Watchet</a> and <a href="https://pibblechess.com/"><img src="assets/icons/pibblechess.svg" height="20" align="texttop" alt=""> PibbleChess</a>, and looking for a job :)
 
 <a href="mailto:bdumitruawork@gmail.com"><img src="https://img.shields.io/badge/Gmail-D14836?style=for-the-badge&logo=gmail&logoColor=white" alt="Gmail"></a>
 <a href="https://t.me/bdumitrug"><img src="https://img.shields.io/badge/Telegram-2CA5E0?style=for-the-badge&logo=telegram&logoColor=white" alt="Telegram"></a>
