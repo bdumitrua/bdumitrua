@@ -1,5 +1,5 @@
 {
-  "date": "2026-12-26",
+  "date": "2026-12-27",
   "languages": {
     "overall": {
       "PHP": 296740,
@@ -10,10 +10,10 @@
       "CSS": 24377
     },
     "recent": {
-      "TypeScript": 179115,
+      "TypeScript": 175344,
       "Go": 161439,
       "Svelte": 58826,
-      "PHP": 51076,
+      "PHP": 46827,
       "JavaScript": 7317,
       "Shell": 4131
     }
